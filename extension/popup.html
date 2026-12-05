@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>APC Lens</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>APC Lens</h1>
+  </header>
+
+  <main>
+    <section id="result" aria-live="polite">
+      <p class="muted">Loading…</p>
+    </section>
+
+    <form id="search" autocomplete="off">
+      <label for="issn">Look up an ISSN</label>
+      <div class="row">
+        <input id="issn" name="issn" type="text" inputmode="text"
+               placeholder="e.g. 1932-6203" maxlength="20" spellcheck="false">
+        <button type="submit">Look up</button>
+      </div>
+      <p id="search-error" class="error" hidden></p>
+    </form>
+  </main>
+
+  <footer>
+    Data: <a href="https://doaj.org" target="_blank" rel="noopener">DOAJ</a> (CC BY-SA 4.0)
+    and <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a> (CC0)<span id="built"></span>
+  </footer>
+
+  <script src="lib.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

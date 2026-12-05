@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "APC Lens",
+  "version": "0.1.0",
+  "description": "Shows whether the journal on this page charges an article processing charge (APC).",
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "APC Lens",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["lib.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

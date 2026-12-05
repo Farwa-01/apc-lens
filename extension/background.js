@@ -1,0 +1,106 @@
+/* APC Lens service worker: looks up ISSNs in the bundled shards and sets the
+ * toolbar badge per tab. Per-tab results live in chrome.storage.session, because
+ * Chrome can stop the service worker at any time (the shard cache is rebuilt). */
+
+importScripts("lib.js");
+
+let metaPromise = null;          // data/meta.json
+const shardCache = new Map();    // "19" -> Promise<shard | null>
+
+function getMeta() {
+  if (!metaPromise) {
+    metaPromise = fetch(chrome.runtime.getURL("data/meta.json"))
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+  }
+  return metaPromise;
+}
+
+async function loadShard(key) {
+  if (!shardCache.has(key)) {
+    shardCache.set(key, (async () => {
+      const meta = await getMeta();
+      // Only fetch shards that exist; a missing file would log an error.
+      if (!meta || !meta.shards.includes(key)) return null;
+      try {
+        const r = await fetch(chrome.runtime.getURL(`data/shards/${key}.json`));
+        return r.ok ? await r.json() : null;
+      } catch (e) {
+        return null;
+      }
+    })());
+  }
+  return shardCache.get(key);
+}
+
+/** First ISSN in the list that is in the data -> {issn, record}; else null. */
+async function lookup(issns) {
+  for (const issn of issns) {
+    const shard = await loadShard(APCLens.shardKey(issn));
+    if (shard && issn in shard.i) {
+      return { issn, record: shard.j[shard.i[issn]] };
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- badge
+
+async function setBadge(tabId, status) {
+  if (status === null) {
+    await chrome.action.setBadgeText({ tabId, text: "" });
+    return;
+  }
+  const b = APCLens.badgeFor(status);
+  await chrome.action.setBadgeText({ tabId, text: b.text });
+  await chrome.action.setBadgeBackgroundColor({ tabId, color: b.color });
+  if (chrome.action.setBadgeTextColor) {        // Chrome 110+
+    await chrome.action.setBadgeTextColor({ tabId, color: b.textColor });
+  }
+}
+
+// ---------------------------------------------------------------- tab state
+
+const tabKey = (tabId) => `tab:${tabId}`;
+
+async function handlePage(tabId, issns) {
+  const clean = (Array.isArray(issns) ? issns : [])
+    .map(APCLens.normIssn).filter(Boolean);
+  const hit = clean.length ? await lookup(clean) : null;
+  const state = { issns: clean, issn: hit ? hit.issn : null, record: hit ? hit.record : null };
+  await chrome.storage.session.set({ [tabKey(tabId)]: state });
+  // No ISSN on the page: no badge. ISSN not in the data: grey "?".
+  await setBadge(tabId, clean.length ? (hit ? hit.record.s : "not_found") : null);
+}
+
+async function clearTab(tabId) {
+  await chrome.storage.session.remove(tabKey(tabId));
+  await setBadge(tabId, null).catch(() => {});   // tab may be gone
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.type === "page-issns" && sender.tab) {
+    handlePage(sender.tab.id, msg.issns);
+    return false;
+  }
+  if (msg.type === "get-tab") {
+    chrome.storage.session.get(tabKey(msg.tabId))
+      .then((got) => sendResponse(got[tabKey(msg.tabId)] || null));
+    return true;   // async response
+  }
+  if (msg.type === "lookup") {
+    const issn = APCLens.normIssn(msg.issn);
+    (issn ? lookup([issn]) : Promise.resolve(null))
+      .then((hit) => sendResponse({ issn, record: hit ? hit.record : null }));
+    return true;
+  }
+  return false;
+});
+
+// A new page in the tab: forget the old result until the content script reports.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url) clearTab(tabId);
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session.remove(tabKey(tabId));
+});
