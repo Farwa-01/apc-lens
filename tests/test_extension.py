@@ -35,6 +35,14 @@ def test_name_is_journalscout():
     assert "var JournalScout = " in (EXT / "lib.js").read_text(encoding="utf-8")
 
 
+def test_icons_are_pngs_of_the_right_size():
+    import struct
+    for size, path in MANIFEST["icons"].items():
+        data = (EXT / path).read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{path} is not a PNG"
+        assert struct.unpack(">II", data[16:24]) == (int(size), int(size)), path
+
+
 def test_manifest_v3():
     assert MANIFEST["manifest_version"] == 3
     assert MANIFEST["background"]["service_worker"] == "background.js"
@@ -58,6 +66,7 @@ def test_permissions_are_minimal():
 def test_referenced_files_exist():
     files = [MANIFEST["background"]["service_worker"], MANIFEST["action"]["default_popup"]]
     files += [js for cs in MANIFEST["content_scripts"] for js in cs["js"]]
+    files += list(MANIFEST["icons"].values()) + list(MANIFEST["action"]["default_icon"].values())
     html = (EXT / "popup.html").read_text(encoding="utf-8")
     files += re.findall(r'(?:src|href)="([^":]+)"', html)
     for f in files:

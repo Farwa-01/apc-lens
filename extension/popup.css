@@ -4,7 +4,10 @@
   --line: #d1d9e0;
   --bg-soft: #f6f8fa;
   --error: #cf222e;
-  --link: #0969da;
+  /* Brand slate from the logo (not the leaf green, which would look like FREE). */
+  --brand: #2F6B63;
+  --brand-dark: #245550;
+  --link: var(--brand);
 }
 
 * { box-sizing: border-box; }
@@ -21,7 +24,8 @@ header {
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
-h1 { margin: 0; font-size: 15px; font-weight: 600; }
+h1 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+h1 img { display: block; }
 
 main { padding: 12px 14px; }
 
@@ -66,12 +70,12 @@ button {
   font: inherit;
   font-weight: 600;
   color: #fff;
-  background: #1f2328;
+  background: var(--brand);
   border: 0;
   border-radius: 6px;
   cursor: pointer;
 }
-button:hover { background: #32383f; }
+button:hover { background: var(--brand-dark); }
 input:focus-visible, button:focus-visible, a:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 1px;
