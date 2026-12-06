@@ -26,7 +26,7 @@ function showRecord(rec, foundIssn) {
   pill.style.background = badge.color;
   pill.style.color = badge.textColor;
   const status = el("p", "status");
-  status.append(pill, el("span", "", line));
+  status.append(pill, " ", el("span", "", line));
 
   const issns = (rec.i || [foundIssn]).join(", ");
   const parts = [el("p", "journal", rec.t || "Untitled journal")];
@@ -50,15 +50,36 @@ function showNotFound(issns) {
   );
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const getState = (tabId) => chrome.runtime.sendMessage({ type: "get-tab", tabId });
+
+/** Read a page the content script has not (yet) read: any site outside the
+ *  journal sites in manifest.json, e.g. an OJS journal. Clicking the icon gives
+ *  the extension access to this one tab (activeTab), so no site list is needed. */
+async function readTab(tab) {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id }, files: ["lib.js", "content.js"],
+    });
+  } catch (e) {
+    return null;   // chrome:// pages, the Chrome Web Store, PDFs...
+  }
+  // content.js reports to the service worker; wait for its result.
+  for (let i = 0; i < 20; i++) {
+    await sleep(100);
+    const state = await getState(tab.id);
+    if (state && (!tab.url || state.url === tab.url)) return state;
+  }
+  return null;
+}
+
 async function showCurrentTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab) return showMessage("No page open.");
-  const state = await chrome.runtime.sendMessage({ type: "get-tab", tabId: tab.id });
+  let state = await getState(tab.id);
+  if (!state || (tab.url && state.url !== tab.url)) state = await readTab(tab);
   if (!state) {
-    return showMessage(
-      "This page has not been checked.",
-      "If it was open before APC Lens was installed, reload it. Or look up an ISSN below.",
-    );
+    return showMessage("APC Lens can't read this page.", "Look up an ISSN below.");
   }
   if (state.record) return showRecord(state.record, state.issn);
   if (state.issns.length) return showNotFound(state.issns);

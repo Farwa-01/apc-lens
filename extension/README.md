@@ -13,6 +13,16 @@ Shows on the toolbar whether the journal on the current page charges an APC.
 
 Click the icon for the journal name, publisher, ISSN and status, or to look up any ISSN.
 
+## Where it works
+
+- **Automatically** (badge appears on its own) on: sciencedirect.com, link.springer.com,
+  nature.com, ieeexplore.ieee.org, mdpi.com, onlinelibrary.wiley.com, tandfonline.com,
+  frontiersin.org, journals.plos.org, sagepub.com and doaj.org.
+- **On any other page when you click the icon**: for example OJS journals, which run on
+  thousands of university domains (`…/index.php/journal/…`). The popup reads that one
+  page, then shows the result and sets the badge.
+- The ISSN search in the popup works on every page.
+
 ## Load it in Chrome
 
 1. Build the data and copy it in (from the project folder):
@@ -34,23 +44,29 @@ were already open need a reload too.
 
 ## How it works
 
-- `content.js` (with `lib.js`) runs on every http/https page. It reads the ISSNs from
-  the `citation_issn`, `prism.issn`, `prism.eIssn` and `dc.identifier` meta tags. If
-  there are none, it looks for "ISSN 1234-5678" in the visible text. ISSNs with a wrong
-  check digit are ignored. On single-page sites it checks again when the URL changes.
+- `content.js` (with `lib.js`) runs on the journal sites above, or is injected by the
+  popup on other pages. It reads the ISSNs from the `citation_issn`, `prism.issn`,
+  `prism.eIssn` and `dc.identifier` meta tags. If there are none, it looks for
+  "ISSN 1234-5678" in the visible text. ISSNs with a wrong check digit are ignored.
+  On single-page sites it checks again when the URL changes, and it clears the badge
+  when you leave the page.
 - `background.js` (service worker) loads `data/shards/XX.json` for the first two
   digits of the ISSN, keeps loaded shards in memory, and sets the badge for that tab.
-- `popup.html` / `popup.js` show the result for the current tab and the ISSN search.
+- `popup.html` / `popup.js` show the result for the current tab (reading the page
+  first if needed) and the ISSN search.
 - `lib.js` holds the shared logic (ISSN checks, badge colours, status wording).
 
 ## Permissions
 
+- **Journal sites** (the list above): Chrome warns that the extension can "read and
+  change your data" on those sites. That is the content script.
+- **activeTab** and **scripting**: let the popup read the current page when you click
+  the icon, and only then. No install warning.
 - **storage**: remembers each tab's result while the browser is open
   (`chrome.storage.session`; cleared when Chrome closes).
-- The content script runs on all http/https pages, so Chrome warns that the
-  extension can "read and change your data on all websites". It only reads meta tags
-  and page text, sends nothing off your computer, and makes no network requests: all
-  data is bundled.
+
+It only reads meta tags and page text, sends nothing off your computer, and makes no
+network requests: all data is bundled.
 
 ## Data and licence
 

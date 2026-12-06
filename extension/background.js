@@ -63,11 +63,13 @@ async function setBadge(tabId, status) {
 
 const tabKey = (tabId) => `tab:${tabId}`;
 
-async function handlePage(tabId, issns) {
+/** State for a tab: the page URL it was read from, the ISSNs, and the match. */
+async function handlePage(tabId, issns, url) {
   const clean = (Array.isArray(issns) ? issns : [])
     .map(APCLens.normIssn).filter(Boolean);
   const hit = clean.length ? await lookup(clean) : null;
-  const state = { issns: clean, issn: hit ? hit.issn : null, record: hit ? hit.record : null };
+  const state = { url: url || null, issns: clean,
+                  issn: hit ? hit.issn : null, record: hit ? hit.record : null };
   await chrome.storage.session.set({ [tabKey(tabId)]: state });
   // No ISSN on the page: no badge. ISSN not in the data: grey "?".
   await setBadge(tabId, clean.length ? (hit ? hit.record.s : "not_found") : null);
@@ -79,10 +81,14 @@ async function clearTab(tabId) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.type === "page-issns" && sender.tab) {
-    handlePage(sender.tab.id, msg.issns);
+  // From the content script, about its own tab (top frame only).
+  if (sender.tab) {
+    if (sender.frameId !== 0) return false;
+    if (msg.type === "page-issns") handlePage(sender.tab.id, msg.issns, msg.url);
+    if (msg.type === "page-left") clearTab(sender.tab.id);
     return false;
   }
+  // From the popup (an extension page, not a tab).
   if (msg.type === "get-tab") {
     chrome.storage.session.get(tabKey(msg.tabId))
       .then((got) => sendResponse(got[tabKey(msg.tabId)] || null));
@@ -97,7 +103,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return false;
 });
 
-// A new page in the tab: forget the old result until the content script reports.
+// The tab's URL changed on a journal site (Chrome only reports URLs for sites the
+// extension can read): forget the old result until the content script reports.
+// Leaving for any other site is handled by the content script's "page-left".
+// Not on "loading": that also fires when iframes such as ads load.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url) clearTab(tabId);
 });

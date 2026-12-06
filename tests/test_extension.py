@@ -1,0 +1,56 @@
+"""Static checks on the Chrome extension. Run: python -m pytest tests/"""
+
+import json
+import re
+from pathlib import Path
+
+EXT = Path(__file__).resolve().parent.parent / "extension"
+MANIFEST = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
+
+# Chrome match pattern: scheme://host/path, host '*' or '*.domain' or 'domain'
+PATTERN_RE = re.compile(r"^https://(\*\.)?[a-z0-9.-]+\.[a-z]{2,}/\*$")
+
+JOURNAL_SITES = [
+    "sciencedirect.com", "link.springer.com", "nature.com", "ieeexplore.ieee.org",
+    "mdpi.com", "onlinelibrary.wiley.com", "tandfonline.com", "frontiersin.org",
+    "journals.plos.org", "sagepub.com", "doaj.org",
+]
+
+
+def matches():
+    return [m for cs in MANIFEST["content_scripts"] for m in cs["matches"]]
+
+
+def test_manifest_v3():
+    assert MANIFEST["manifest_version"] == 3
+    assert MANIFEST["background"]["service_worker"] == "background.js"
+
+
+def test_content_script_only_on_journal_sites():
+    ms = matches()
+    for m in ms:
+        assert PATTERN_RE.match(m), f"bad or too broad match pattern: {m}"
+    assert "<all_urls>" not in ms
+    assert not MANIFEST.get("host_permissions")         # no all-sites access
+    hosts = {m.split("://")[1].split("/")[0].removeprefix("*.") for m in ms}
+    assert hosts == set(JOURNAL_SITES)
+
+
+def test_permissions_are_minimal():
+    # activeTab + scripting: read the current page when the icon is clicked (OJS etc.)
+    assert set(MANIFEST["permissions"]) == {"storage", "activeTab", "scripting"}
+
+
+def test_referenced_files_exist():
+    files = [MANIFEST["background"]["service_worker"], MANIFEST["action"]["default_popup"]]
+    files += [js for cs in MANIFEST["content_scripts"] for js in cs["js"]]
+    html = (EXT / "popup.html").read_text(encoding="utf-8")
+    files += re.findall(r'(?:src|href)="([^":]+)"', html)
+    for f in files:
+        assert (EXT / f).exists(), f"missing extension file: {f}"
+
+
+def test_popup_injects_the_content_script_files():
+    popup = (EXT / "popup.js").read_text(encoding="utf-8")
+    assert 'files: ["lib.js", "content.js"]' in popup
+    assert MANIFEST["content_scripts"][0]["js"] == ["lib.js", "content.js"]

@@ -32,20 +32,21 @@ main { padding: 12px 14px; }
 .issn { font-variant-numeric: tabular-nums; }
 
 .status {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
   margin: 10px 0 4px;
   font-weight: 600;
 }
+/* Coloured status label; popup.js puts a real space after it as well. */
 .pill {
-  flex: none;
+  display: inline-block;
   min-width: 38px;
-  padding: 1px 6px;
-  border-radius: 4px;
+  margin-right: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 18px;
   text-align: center;
+  vertical-align: 1px;
 }
 .note { margin-top: 2px; }
 .site { display: inline-block; margin-top: 6px; font-size: 13px; }
