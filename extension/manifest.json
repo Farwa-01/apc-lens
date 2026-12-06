@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "JournalScout",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "version_name": "0.3.0 beta",
   "description": "Shows whether the journal on this page charges an article processing charge (APC).",
   "homepage_url": "https://journalscout.app",
   "permissions": ["storage", "activeTab", "scripting"],
