@@ -1,8 +1,8 @@
-/* APC Lens: shared helpers.
+/* JournalScout: shared helpers.
  * Loaded by the content script (before content.js), the service worker
  * (importScripts) and the popup (<script>). No Chrome APIs in here. */
 
-var APCLens = (() => {
+var JournalScout = (() => {
   // ---------------------------------------------------------------- ISSNs
 
   /** True if the 8-character ISSN (no hyphen) has a valid check digit. */

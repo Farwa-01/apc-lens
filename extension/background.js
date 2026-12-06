@@ -1,4 +1,4 @@
-/* APC Lens service worker: looks up ISSNs in the bundled shards and sets the
+/* JournalScout service worker: looks up ISSNs in the bundled shards and sets the
  * toolbar badge per tab. Per-tab results live in chrome.storage.session, because
  * Chrome can stop the service worker at any time (the shard cache is rebuilt). */
 
@@ -36,7 +36,7 @@ async function loadShard(key) {
 /** First ISSN in the list that is in the data -> {issn, record}; else null. */
 async function lookup(issns) {
   for (const issn of issns) {
-    const shard = await loadShard(APCLens.shardKey(issn));
+    const shard = await loadShard(JournalScout.shardKey(issn));
     if (shard && issn in shard.i) {
       return { issn, record: shard.j[shard.i[issn]] };
     }
@@ -51,7 +51,7 @@ async function setBadge(tabId, status) {
     await chrome.action.setBadgeText({ tabId, text: "" });
     return;
   }
-  const b = APCLens.badgeFor(status);
+  const b = JournalScout.badgeFor(status);
   await chrome.action.setBadgeText({ tabId, text: b.text });
   await chrome.action.setBadgeBackgroundColor({ tabId, color: b.color });
   if (chrome.action.setBadgeTextColor) {        // Chrome 110+
@@ -66,7 +66,7 @@ const tabKey = (tabId) => `tab:${tabId}`;
 /** State for a tab: the page URL it was read from, the ISSNs, and the match. */
 async function handlePage(tabId, issns, url) {
   const clean = (Array.isArray(issns) ? issns : [])
-    .map(APCLens.normIssn).filter(Boolean);
+    .map(JournalScout.normIssn).filter(Boolean);
   const hit = clean.length ? await lookup(clean) : null;
   const state = { url: url || null, issns: clean,
                   issn: hit ? hit.issn : null, record: hit ? hit.record : null };
@@ -95,7 +95,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;   // async response
   }
   if (msg.type === "lookup") {
-    const issn = APCLens.normIssn(msg.issn);
+    const issn = JournalScout.normIssn(msg.issn);
     (issn ? lookup([issn]) : Promise.resolve(null))
       .then((hit) => sendResponse({ issn, record: hit ? hit.record : null }));
     return true;

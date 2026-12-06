@@ -1,5 +1,5 @@
 """
-APC Lens - data build (v1)
+JournalScout - data build (v1)
 
 Downloads open journal data from DOAJ and OpenAlex, merges it on ISSN,
 and writes data/journals.json for the Chrome extension.
@@ -366,7 +366,7 @@ def write_output(records, out_path):
 # ---------------------------------------------------------------- main
 
 def main():
-    ap = argparse.ArgumentParser(description="Build data/journals.json for APC Lens")
+    ap = argparse.ArgumentParser(description="Build data/journals.json for JournalScout")
     ap.add_argument("--doaj-csv", help="use a local DOAJ CSV instead of downloading")
     ap.add_argument("--openalex-json", help="use a local OpenAlex .jsonl instead of fetching")
     ap.add_argument("--openalex-key", help="free OpenAlex API key (needed to fetch)")

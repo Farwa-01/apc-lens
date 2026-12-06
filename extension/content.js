@@ -1,12 +1,12 @@
-/* APC Lens content script: find the journal's ISSNs and tell the service worker.
- * lib.js is loaded first, which defines APCLens. Chrome injects both on the
+/* JournalScout content script: find the journal's ISSNs and tell the service worker.
+ * lib.js is loaded first, which defines JournalScout. Chrome injects both on the
  * journal sites listed in manifest.json; the popup injects them on any other
  * page when the user clicks the icon (e.g. OJS journals on university sites). */
 
 (() => {
   // Injected a second time (popup on a page already read): just read it again.
-  if (window.__apcLensScan) {
-    window.__apcLensScan();
+  if (window.__journalScoutScan) {
+    window.__journalScoutScan();
     return;
   }
 
@@ -19,9 +19,9 @@
   function scan() {
     lastUrl = location.href;
     // Sent even when empty, so the badge is cleared on pages with no ISSN.
-    send({ type: "page-issns", issns: APCLens.findIssns(document), url: location.href });
+    send({ type: "page-issns", issns: JournalScout.findIssns(document), url: location.href });
   }
-  window.__apcLensScan = scan;
+  window.__journalScoutScan = scan;
 
   scan();
 

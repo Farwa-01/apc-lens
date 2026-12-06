@@ -1,4 +1,4 @@
-# APC Lens: data build (Week 1)
+# JournalScout: data build (Week 1)
 
 Builds `data/journals.json`: one record per journal, keyed by ISSN, saying whether
 it charges an APC. The Chrome extension (Weeks 2–3) will read this file.

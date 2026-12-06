@@ -1,4 +1,4 @@
-/* APC Lens popup: shows the result for the current tab, and an ISSN search.
+/* JournalScout popup: shows the result for the current tab, and an ISSN search.
  * All journal data is inserted with textContent, never as HTML. */
 
 const resultEl = document.getElementById("result");
@@ -19,8 +19,8 @@ function showMessage(...lines) {
 
 /** Render a shard record (short keys). */
 function showRecord(rec, foundIssn) {
-  const { line, note } = APCLens.describe(rec);
-  const badge = APCLens.badgeFor(rec.s);
+  const { line, note } = JournalScout.describe(rec);
+  const badge = JournalScout.badgeFor(rec.s);
 
   const pill = el("span", "pill", badge.text);
   pill.style.background = badge.color;
@@ -45,7 +45,7 @@ function showRecord(rec, foundIssn) {
 
 function showNotFound(issns) {
   showMessage(
-    `ISSN ${issns.join(", ")} is not in the APC Lens data.`,
+    `ISSN ${issns.join(", ")} is not in the JournalScout data.`,
     "Check the journal's website for fees.",
   );
 }
@@ -79,7 +79,7 @@ async function showCurrentTab() {
   let state = await getState(tab.id);
   if (!state || (tab.url && state.url !== tab.url)) state = await readTab(tab);
   if (!state) {
-    return showMessage("APC Lens can't read this page.", "Look up an ISSN below.");
+    return showMessage("JournalScout can't read this page.", "Look up an ISSN below.");
   }
   if (state.record) return showRecord(state.record, state.issn);
   if (state.issns.length) return showNotFound(state.issns);
@@ -88,7 +88,7 @@ async function showCurrentTab() {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const issn = APCLens.normIssn(input.value);
+  const issn = JournalScout.normIssn(input.value);
   if (!issn) {
     errorEl.textContent = "Enter a valid ISSN, like 1932-6203.";
     errorEl.hidden = false;

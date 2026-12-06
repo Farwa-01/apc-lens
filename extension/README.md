@@ -1,4 +1,4 @@
-# APC Lens: Chrome extension (v1)
+# JournalScout: Chrome extension (v1)
 
 Shows on the toolbar whether the journal on the current page charges an APC.
 
@@ -35,11 +35,11 @@ Click the icon for the journal name, publisher, ISSN and status, or to look up a
 2. Open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the `extension` folder.
-5. Pin APC Lens from the puzzle-piece menu so the badge is visible.
+5. Pin JournalScout from the puzzle-piece menu so the badge is visible.
 6. Open a journal page, e.g. https://journals.plos.org/plosone/ (badge **$**).
 
 After rebuilding the data or changing the code, run `python copy_data.py` again
-and click the reload icon on the APC Lens card in `chrome://extensions`. Tabs that
+and click the reload icon on the JournalScout card in `chrome://extensions`. Tabs that
 were already open need a reload too.
 
 ## How it works

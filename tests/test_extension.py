@@ -21,6 +21,20 @@ def matches():
     return [m for cs in MANIFEST["content_scripts"] for m in cs["matches"]]
 
 
+def test_name_is_journalscout():
+    assert MANIFEST["name"] == "JournalScout"
+    assert MANIFEST["action"]["default_title"] == "JournalScout"
+    assert MANIFEST["homepage_url"] == "https://journalscout.app"
+    root = EXT.parent
+    files = [p for p in EXT.glob("*") if p.is_file()]
+    files += [root / "README.md", root / "build_data.py", root / "lookup.py"]
+    for p in files:
+        text = p.read_text(encoding="utf-8").lower()
+        assert not re.search(r"apc[ _-]?lens", text), f"old name left in {p.name}"
+    # one shared JS object, defined in lib.js and used by the other scripts
+    assert "var JournalScout = " in (EXT / "lib.js").read_text(encoding="utf-8")
+
+
 def test_manifest_v3():
     assert MANIFEST["manifest_version"] == 3
     assert MANIFEST["background"]["service_worker"] == "background.js"

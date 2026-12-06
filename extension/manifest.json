@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "APC Lens",
+  "name": "JournalScout",
   "version": "0.2.0",
   "description": "Shows whether the journal on this page charges an article processing charge (APC).",
+  "homepage_url": "https://journalscout.app",
   "permissions": ["storage", "activeTab", "scripting"],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "APC Lens",
+    "default_title": "JournalScout",
     "default_popup": "popup.html"
   },
   "content_scripts": [
