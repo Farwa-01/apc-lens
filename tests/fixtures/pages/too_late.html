@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- ISSN appears after 7 s: past the 5 s watch window, so not found. -->
+<html><head><meta charset="utf-8"><title>Slow page</title></head>
+<body><div id="app"></div>
+<script>
+// Timing starts once the content script has run (the test injects it after load).
+const render = () => { document.getElementById("app").textContent = "ISSN 2169-3536"; };
+const start = () => (window.__journalScoutScan ? setTimeout(render, 7000) : setTimeout(start, 50));
+start();
+</script>
+</body></html>

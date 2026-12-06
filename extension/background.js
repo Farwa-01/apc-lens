@@ -16,6 +16,19 @@ function getMeta() {
   return metaPromise;
 }
 
+let ieeePromise = null;          // data/ieee.json: IEEE journal number -> ISSN
+
+function getIeeeMap() {
+  if (!ieeePromise) {
+    ieeePromise = getMeta().then(async (meta) => {
+      if (!meta || !meta.ieee_journals) return {};   // map not built yet
+      const r = await fetch(chrome.runtime.getURL("data/ieee.json"));
+      return r.ok ? r.json() : {};
+    }).catch(() => ({}));
+  }
+  return ieeePromise;
+}
+
 async function loadShard(key) {
   if (!shardCache.has(key)) {
     shardCache.set(key, (async () => {
@@ -63,16 +76,31 @@ async function setBadge(tabId, status) {
 
 const tabKey = (tabId) => `tab:${tabId}`;
 
-/** State for a tab: the page URL it was read from, the ISSNs, and the match. */
-async function handlePage(tabId, issns, url) {
-  const clean = (Array.isArray(issns) ? issns : [])
+/** State for a tab: the page URL it was read from, the ISSNs, and the match.
+ *  ieee: IEEE journal number, used only when the page shows no ISSN. */
+async function handlePage(tabId, issns, url, ieee) {
+  let clean = (Array.isArray(issns) ? issns : [])
     .map(JournalScout.normIssn).filter(Boolean);
+  if (!clean.length && typeof ieee === "string" && /^\d{1,10}$/.test(ieee)) {
+    const mapped = JournalScout.normIssn((await getIeeeMap())[ieee]);
+    if (mapped) clean = [mapped];
+  }
   const hit = clean.length ? await lookup(clean) : null;
   const state = { url: url || null, issns: clean,
                   issn: hit ? hit.issn : null, record: hit ? hit.record : null };
   await chrome.storage.session.set({ [tabKey(tabId)]: state });
   // No ISSN on the page: no badge. ISSN not in the data: grey "?".
   await setBadge(tabId, clean.length ? (hit ? hit.record.s : "not_found") : null);
+}
+
+// A page can report twice in quick succession (nothing yet, then the ISSN once
+// the page has loaded). Handle each tab's updates one at a time, in order, so a
+// slower earlier update can't overwrite a later one.
+const tabQueues = new Map();
+function inOrder(tabId, task) {
+  const next = (tabQueues.get(tabId) || Promise.resolve()).then(task, task);
+  tabQueues.set(tabId, next.catch(() => {}));
+  return next;
 }
 
 async function clearTab(tabId) {
@@ -84,8 +112,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // From the content script, about its own tab (top frame only).
   if (sender.tab) {
     if (sender.frameId !== 0) return false;
-    if (msg.type === "page-issns") handlePage(sender.tab.id, msg.issns, msg.url);
-    if (msg.type === "page-left") clearTab(sender.tab.id);
+    const tabId = sender.tab.id;
+    if (msg.type === "page-issns") inOrder(tabId, () => handlePage(tabId, msg.issns, msg.url, msg.ieee));
+    if (msg.type === "page-left") inOrder(tabId, () => clearTab(tabId));
     return false;
   }
   // From the popup (an extension page, not a tab).
@@ -108,8 +137,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // Leaving for any other site is handled by the content script's "page-left".
 // Not on "loading": that also fires when iframes such as ads load.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.url) clearTab(tabId);
+  if (changeInfo.url) inOrder(tabId, () => clearTab(tabId));
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
+  tabQueues.delete(tabId);
   chrome.storage.session.remove(tabKey(tabId));
 });

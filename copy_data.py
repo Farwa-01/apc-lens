@@ -1,6 +1,7 @@
 """
-Copy the built data into the extension: data/meta.json and data/shards/*.json
--> extension/data/. Run after build_data.py, then reload the extension.
+Copy the built data into the extension: data/meta.json, data/ieee.json and
+data/shards/*.json -> extension/data/. Run after build_data.py, then reload the
+extension.
 
 Usage:
     python copy_data.py
@@ -24,6 +25,9 @@ def copy_data(src=ROOT / "data", dst=ROOT / "extension" / "data"):
     for old in (dst / "shards").glob("*.json"):   # drop shards from an earlier build
         old.unlink()
     shutil.copy2(meta, dst / "meta.json")
+    ieee = src / "ieee.json"      # IEEE journal number -> ISSN (may be empty)
+    if ieee.exists():
+        shutil.copy2(ieee, dst / "ieee.json")
     for s in shards:
         shutil.copy2(s, dst / "shards" / s.name)
 

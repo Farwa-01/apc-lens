@@ -8,8 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from build_data import (OPENALEX_FIELDS, load_doaj, load_openalex, merge,  # noqa: E402
-                        norm_issn, parse_amount)
+from build_data import (OPENALEX_FIELDS, ieee_journals, load_doaj,  # noqa: E402
+                        load_openalex, merge, norm_issn, parse_amount)
 
 DOAJ_SAMPLE = """Journal title,Journal URL,Alternative title,Journal ISSN (print version),Journal EISSN (online version),Publisher,Country of publisher,APC,APC information URL,APC amount,Has other fees,Other fees information URL
 Free Diamond Journal,https://diamond.example,,1111-1111,2222-222X,Uni Press,Pakistan,No,,,No,
@@ -26,8 +26,9 @@ OPENALEX_SAMPLE = [
      "apc_prices": [{"price": 2600, "currency": "CHF"}]},
     # subscription / hybrid journal
     {"id": "https://openalex.org/S2", "issn_l": "6666-6666", "issn": ["6666-6666"],
-     "display_name": "Hybrid Journal", "host_organization_name": "Elsevier",
-     "is_oa": False, "is_in_doaj": False, "apc_usd": None, "apc_prices": None},
+     "display_name": "Hybrid Journal", "host_organization_name": "IEEE",
+     "is_oa": False, "is_in_doaj": False, "apc_usd": None, "apc_prices": None,
+     "homepage_url": "http://ieeexplore.ieee.org/servlet/opac?punumber=1234"},
     # OA, not in DOAJ, APC unknown
     {"id": "https://openalex.org/S3", "issn_l": "7777-7777", "issn": ["7777-7777"],
      "display_name": "Mystery OA", "host_organization_name": "Unknown",
@@ -73,6 +74,17 @@ def test_merge_statuses(tmp_path):
 def test_openalex_fields():
     fields = OPENALEX_FIELDS.split(",")
     assert "works_count" in fields and "last_publication_year" in fields
+    assert "homepage_url" in fields
+
+
+def test_ieee_journals(tmp_path):
+    jl = tmp_path / "oa.jsonl"
+    jl.write_text("\n".join(json.dumps(x) for x in OPENALEX_SAMPLE))
+    assert ieee_journals(load_openalex(jl)) == {"1234": "6666-6666"}
+    # other homepages, or IEEE pages without a journal number, are ignored
+    assert ieee_journals([{"issns": ["1111-1111"], "homepage_url": "https://www.computer.org/tpami"},
+                          {"issns": ["2222-222X"], "homepage_url": "https://ieeexplore.ieee.org/"},
+                          {"issns": ["3333-3333"], "homepage_url": None}]) == {}
 
 
 def run_build(tmp_path):
@@ -99,6 +111,8 @@ def test_meta_and_shards(tmp_path):
     data_dir = run_build(tmp_path)
     meta = json.loads((data_dir / "meta.json").read_text(encoding="utf-8"))
     assert meta["license"] == "CC BY-SA 4.0"
+    assert meta["ieee_journals"] == 1
+    assert json.loads((data_dir / "ieee.json").read_text(encoding="utf-8")) == {"1234": "6666-6666"}
     assert len(meta["credits"]) == 2 and meta["built"]
     assert "journals" not in meta                      # meta stays small
     # one shard per first-two-digits of every ISSN in the sample
@@ -137,6 +151,8 @@ def test_copy_data(tmp_path):
     (dst / "shards").mkdir(parents=True)
     (dst / "shards" / "99.json").write_text("{}")             # stale, must go
     assert copy_data(data_dir, dst) == 7
+    assert (dst / "ieee.json").read_text(encoding="utf-8") == \
+        (data_dir / "ieee.json").read_text(encoding="utf-8")
     assert (dst / "meta.json").read_text(encoding="utf-8") == \
         (data_dir / "meta.json").read_text(encoding="utf-8")
     assert {p.stem for p in (dst / "shards").glob("*.json")} == \

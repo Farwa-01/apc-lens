@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<!-- IEEE Xplore article as the app renders it: nothing at first, then (1.5 s
+     later) the "Electronic ISSN:" block. Needs the MutationObserver re-check. -->
+<html><head><meta charset="utf-8"><title>IEEE Xplore article (late)</title></head>
+<body><xpl-root>Loading...</xpl-root>
+<script>
+// Timing starts once the content script has run (the test injects it after load).
+const render = () => {
+  document.querySelector("xpl-root").innerHTML =
+    '<div class="u-pb-1"><div><strong>Electronic ISSN:</strong> 2169-3536 </div></div>';
+};
+const start = () => (window.__journalScoutScan ? setTimeout(render, 1500) : setTimeout(start, 50));
+start();
+</script></body></html>

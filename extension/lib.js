@@ -32,8 +32,10 @@ var JournalScout = (() => {
   // dc.identifier often holds a DOI or URL, so accept only a bare ISSN there.
   const DC_ISSN_RE = /^\s*(?:urn:)?(?:issn:?\s*)?(\d{4}-?\d{3}[\dXx])\s*$/i;
   // "ISSN 1234-5678", "eISSN: 1234-5678", "ISSN (Online) 1234-5678" ...
+  // The label and number may sit in separate elements (Springer's <dt>/<dd>,
+  // IEEE's <div>s), which puts a line break between them in the page text.
   const TEXT_ISSN_RE =
-    /\b(?:[ep]-?)?ISSN\b[^\d\n]{0,25}(\d{4}-\d{3}[\dXx])\b/gi;
+    /\b(?:[ep]-?)?ISSN\b[^\d]{0,25}?(\d{4}-\d{3}[\dXx])\b/gi;
   const MAX_TEXT = 500000;
   const MAX_ISSNS = 10;
 
@@ -56,6 +58,63 @@ var JournalScout = (() => {
     return out;
   }
 
+  /** schema.org structured data: <script type="application/ld+json"> with an
+   *  "issn" key (string or list), e.g. Springer journal pages. */
+  function issnsFromJsonLd(doc) {
+    const out = [];
+    const walk = (value, depth) => {
+      if (depth > 8 || !value || typeof value !== "object") return;
+      if (Array.isArray(value)) {
+        for (const v of value) walk(v, depth + 1);
+        return;
+      }
+      for (const [key, v] of Object.entries(value)) {
+        if (key.toLowerCase() === "issn") {
+          for (const s of [].concat(v)) out.push(normIssn(s));
+        } else {
+          walk(v, depth + 1);
+        }
+      }
+    };
+    for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        walk(JSON.parse(s.textContent), 0);
+      } catch (e) {
+        /* not valid JSON: skip */
+      }
+    }
+    return out;
+  }
+
+  /** IEEE Xplore article pages: the ISSNs are only in an inline script,
+   *  xplGlobal.document.metadata = {..., "issn":[{"format":"Electronic ISSN",
+   *  "value":"2169-3536"}], ...}. Content scripts cannot read page variables,
+   *  so read the script's text. */
+  function issnsFromIeee(doc) {
+    const out = [];
+    for (const s of doc.querySelectorAll("script:not([src])")) {
+      const text = s.textContent;
+      if (!text.includes("xplGlobal.document.metadata")) continue;
+      const list = /"issn"\s*:\s*\[([^\]]*)\]/.exec(text);
+      if (!list) continue;
+      for (const m of list[1].matchAll(/"value"\s*:\s*"([^"]+)"/g)) out.push(normIssn(m[1]));
+    }
+    return out;
+  }
+
+  /** IEEE Xplore journal pages (RecentIssue.jsp?punumber=6287639 ...) show no
+   *  ISSN at all, only IEEE's own journal number. Returns it, or null. */
+  function ieeePunumber(url) {
+    try {
+      const u = new URL(url);
+      if (u.hostname !== "ieeexplore.ieee.org") return null;
+      const p = u.searchParams.get("punumber");
+      return p && /^\d{1,10}$/.test(p) ? p : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function issnsFromText(text) {
     const out = [];
     for (const m of String(text || "").slice(0, MAX_TEXT).matchAll(TEXT_ISSN_RE)) {
@@ -68,12 +127,23 @@ var JournalScout = (() => {
     return [...new Set(list.filter(Boolean))].slice(0, MAX_ISSNS);
   }
 
-  /** ISSNs on the page: meta tags first; visible text only if there are none. */
+  /** ISSNs on the page. Sources in order, first one with a result wins:
+   *  meta tags, structured data, IEEE's page data, then the visible text
+   *  (last, because text can also hold ISSNs of other journals, e.g. citations). */
   function findIssns(doc) {
-    const fromMeta = uniqueValid(issnsFromMeta(doc));
-    if (fromMeta.length) return fromMeta;
+    for (const source of [issnsFromMeta, issnsFromJsonLd, issnsFromIeee]) {
+      const found = uniqueValid(source(doc));
+      if (found.length) return found;
+    }
+    return uniqueValid(issnsFromText(visibleText(doc)));
+  }
+
+  /** The page's visible text. An empty string is a real answer (nothing rendered
+   *  yet): falling back to textContent then would read <script> and hidden text. */
+  function visibleText(doc) {
     const body = doc.body;
-    return uniqueValid(issnsFromText(body ? body.innerText || body.textContent : ""));
+    if (!body) return "";
+    return typeof body.innerText === "string" ? body.innerText : body.textContent || "";
   }
 
   // ---------------------------------------------------------------- display
@@ -141,7 +211,8 @@ var JournalScout = (() => {
 
   return {
     checkDigitOk, normIssn, shardKey,
-    issnsFromMeta, issnsFromText, findIssns,
+    issnsFromMeta, issnsFromJsonLd, issnsFromIeee, issnsFromText, findIssns,
+    ieeePunumber,
     BADGES, badgeFor, formatPrice, describe,
   };
 })();

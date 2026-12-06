@@ -45,11 +45,22 @@ were already open need a reload too.
 ## How it works
 
 - `content.js` (with `lib.js`) runs on the journal sites above, or is injected by the
-  popup on other pages. It reads the ISSNs from the `citation_issn`, `prism.issn`,
-  `prism.eIssn` and `dc.identifier` meta tags. If there are none, it looks for
-  "ISSN 1234-5678" in the visible text. ISSNs with a wrong check digit are ignored.
-  On single-page sites it checks again when the URL changes, and it clears the badge
-  when you leave the page.
+  popup on other pages. It reads the ISSNs from, in order, the first that has any:
+  1. the `citation_issn`, `prism.issn`, `prism.eIssn` and `dc.identifier` meta tags;
+  2. schema.org structured data (`<script type="application/ld+json">` with `issn`),
+     e.g. Springer journal pages;
+  3. IEEE Xplore's page data (`xplGlobal.document.metadata`), on article pages;
+  4. "ISSN 1234-5678" in the visible text, also when the label and number are in
+     separate elements (Springer's and IEEE's "Electronic ISSN" lists).
+
+  ISSNs with a wrong check digit are ignored. If nothing is found at first, it watches
+  the page for 5 seconds and reads it again as content appears (IEEE builds its pages
+  after loading). On single-page sites it checks again when the URL changes, and it
+  clears the badge when you leave the page.
+- IEEE Xplore journal pages (`RecentIssue.jsp?punumber=…`) show no ISSN at all. The
+  extension looks up IEEE's journal number in `data/ieee.json`, built from OpenAlex
+  homepage links. That covers IEEE Access and other journals whose OpenAlex homepage is
+  an IEEE Xplore link; the map is filled by a full build (`--openalex-key`).
 - `background.js` (service worker) loads `data/shards/XX.json` for the first two
   digits of the ISSN, keeps loaded shards in memory, and sets the badge for that tab.
 - `popup.html` / `popup.js` show the result for the current tab (reading the page

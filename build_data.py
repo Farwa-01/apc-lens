@@ -29,8 +29,13 @@ OPENALEX_SOURCES_URL = "https://api.openalex.org/sources"
 OPENALEX_FIELDS = (
     "id,issn_l,issn,display_name,host_organization_name,"
     "is_oa,is_in_doaj,apc_usd,apc_prices,type,"
-    "works_count,last_publication_year"
+    "works_count,last_publication_year,homepage_url"
 )
+
+# IEEE Xplore journal pages show no ISSN, only IEEE's journal number, e.g.
+# RecentIssue.jsp?punumber=6287639. OpenAlex's homepage_url holds that number for
+# many IEEE journals: http://ieeexplore.ieee.org/servlet/opac?punumber=6287639
+IEEE_PUNUMBER_RE = re.compile(r"ieeexplore\.ieee\.org/.*[?&]punumber=(\d+)", re.I)
 
 # Short keys used in the shard files (the extension reads these).
 # Fields not listed here (openalex_id, sources) stay in journals.json only.
@@ -217,6 +222,7 @@ def load_openalex(jsonl_path):
                 "apc_currency": currency,
                 "apc_usd": s.get("apc_usd"),
                 "openalex_id": (s.get("id") or "").rsplit("/", 1)[-1] or None,
+                "homepage_url": s.get("homepage_url"),
             })
     print(f"OpenAlex: {len(journals):,} journals with an ISSN")
     return journals
@@ -288,14 +294,27 @@ def _dump(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
 
-def write_output(records, out_path):
+def ieee_journals(openalex):
+    """IEEE journal number -> ISSN, from OpenAlex homepage URLs.
+    Empty until the OpenAlex download includes homepage_url."""
+    out = {}
+    for o in openalex:
+        m = IEEE_PUNUMBER_RE.search(o.get("homepage_url") or "")
+        if m and o["issns"]:
+            out.setdefault(m.group(1), o["issns"][0])
+    return out
+
+
+def write_output(records, out_path, ieee=None):
     """Writes, next to out_path:
       journals.json   - everything in one file, long keys (kept for now)
       meta.json       - version, date, licence, credits, key map, shard list
       shards/XX.json  - {"j": [journals, short keys], "i": {issn: index in j}}
                         XX = first two digits of the ISSN. A journal whose
                         ISSNs start differently appears in each of their shards.
+      ieee.json       - {IEEE journal number: ISSN}, see ieee_journals()
     """
+    ieee = ieee or {}
     keep = ("title", "publisher", "status", "apc_amount", "apc_currency",
             "apc_usd", "other_fees", "doaj", "oa", "url", "openalex_id", "sources")
     journals, index = [], {}
@@ -344,8 +363,11 @@ def write_output(records, out_path):
         p.write_text(_dump({"j": shard["j"], "i": shard["i"]}), encoding="utf-8")
         sizes[key] = p.stat().st_size
 
+    (out_dir / "ieee.json").write_text(_dump(dict(sorted(ieee.items()))), encoding="utf-8")
+
     meta_path = out_dir / "meta.json"
-    meta_path.write_text(_dump(meta | {"keys": SHORT_KEYS, "shards": sorted(shards)}),
+    meta_path.write_text(_dump(meta | {"keys": SHORT_KEYS, "shards": sorted(shards),
+                                       "ieee_journals": len(ieee)}),
                          encoding="utf-8")
 
     counts = {}
@@ -402,7 +424,10 @@ def main():
         openalex = load_openalex(path)
 
     records, _ = merge(doaj, openalex)
-    write_output(records, Path(args.out))
+    ieee = ieee_journals(openalex)
+    print(f"IEEE journal numbers mapped to ISSNs: {len(ieee):,}"
+          + ("" if ieee else " (the OpenAlex download has no homepage_url yet)"))
+    write_output(records, Path(args.out), ieee)
 
 
 if __name__ == "__main__":
