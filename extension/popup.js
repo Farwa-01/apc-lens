@@ -35,7 +35,43 @@ function linksRow(issn, website) {
   }
   const row = el("p", "links");
   items.forEach((a, i) => row.append(...(i ? [" · ", a] : [a])));
+  if (issn) row.append(" ", copyButton(issn));
   return row;
+}
+
+/** Copies text to the clipboard. The popup has focus after a click, so the
+ *  Clipboard API works without the clipboardWrite permission; execCommand is
+ *  the fallback for older Chrome. */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    const area = el("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  }
+}
+
+/** Small button that copies the ISSN (e.g. to paste into Scopus Sources). */
+function copyButton(issn) {
+  const button = el("button", "copy", "Copy ISSN");
+  button.type = "button";
+  button.title = `Copy ${issn}`;
+  let timer;
+  button.addEventListener("click", async () => {
+    const ok = await copyText(issn);
+    button.textContent = ok ? "Copied" : "Copy failed";
+    clearTimeout(timer);
+    timer = setTimeout(() => { button.textContent = "Copy ISSN"; }, 1500);
+  });
+  return button;
 }
 
 /** Render a shard record (short keys). */
