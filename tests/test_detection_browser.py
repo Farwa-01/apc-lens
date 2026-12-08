@@ -111,3 +111,11 @@ def test_ieee_journal_number(results):
         "journal": "6287639", "about": "6287639", "article": None,
         "other_site": None, "not_a_number": None, "bad_url": None,
     }
+
+
+def test_journal_links(results):
+    links = {l["text"]: l["href"] for l in results["unit"]["journalLinks"]}
+    assert links == {
+        "View on SCImago": "https://www.scimagojr.com/journalsearch.php?q=2520-0313",
+        "Check Scopus status": "https://www.scopus.com/sources.uri",
+    }

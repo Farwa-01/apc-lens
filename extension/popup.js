@@ -17,6 +17,27 @@ function showMessage(...lines) {
   resultEl.replaceChildren(...lines.map((t) => el("p", "muted", t)));
 }
 
+function link(text, href, className, title) {
+  const a = el("a", className, text);
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener";
+  if (title) a.title = title;
+  return a;
+}
+
+/** "Journal website · View on SCImago · Check Scopus status" */
+function linksRow(issn, website) {
+  const items = [];
+  if (website) items.push(link("Journal website", website));
+  if (issn) {
+    for (const l of JournalScout.journalLinks(issn)) items.push(link(l.text, l.href, "", l.title));
+  }
+  const row = el("p", "links");
+  items.forEach((a, i) => row.append(...(i ? [" · ", a] : [a])));
+  return row;
+}
+
 /** Render a shard record (short keys). */
 function showRecord(rec, foundIssn) {
   const { line, note } = JournalScout.describe(rec);
@@ -33,13 +54,8 @@ function showRecord(rec, foundIssn) {
   if (rec.p) parts.push(el("p", "publisher", rec.p));
   parts.push(el("p", "issn", `ISSN ${issns}`), status);
   if (note) parts.push(el("p", "note", note));
-  if (rec.w && /^https?:\/\//i.test(rec.w)) {
-    const a = el("a", "site", "Journal website");
-    a.href = rec.w;
-    a.target = "_blank";
-    a.rel = "noopener";
-    parts.push(a);
-  }
+  const website = rec.w && /^https?:\/\//i.test(rec.w) ? rec.w : null;
+  parts.push(linksRow(foundIssn || (rec.i && rec.i[0]), website));
   resultEl.replaceChildren(...parts);
 }
 
@@ -48,6 +64,7 @@ function showNotFound(issns) {
     `ISSN ${issns.join(", ")} is not in the JournalScout data.`,
     "Check the journal's website for fees.",
   );
+  resultEl.append(linksRow(issns[0], null));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

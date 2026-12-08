@@ -77,3 +77,13 @@ def test_popup_injects_the_content_script_files():
     popup = (EXT / "popup.js").read_text(encoding="utf-8")
     assert 'files: ["lib.js", "content.js"]' in popup
     assert MANIFEST["content_scripts"][0]["js"] == ["lib.js", "content.js"]
+
+
+def test_no_sjr_data_bundled():
+    # SCImago allows links but not its data: no SJR fields in the build or extension
+    root = EXT.parent
+    for p in [root / "build_data.py", *EXT.glob("*.js")]:
+        text = p.read_text(encoding="utf-8").lower()
+        assert not re.search(r"\bsjr[_ ]?(score|rank|quartile|index)|\bquartile\b", text), p.name
+    popup = (EXT / "popup.js").read_text(encoding="utf-8")
+    assert "journalLinks" in popup

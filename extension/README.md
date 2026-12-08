@@ -12,6 +12,8 @@ Shows on the toolbar whether the journal on the current page charges an APC.
 | no badge | No ISSN found on the page |
 
 Click the icon for the journal name, publisher, ISSN and status, or to look up any ISSN.
+Each journal also gets links to its SCImago page and to Scopus's free Sources search
+(links only: no SJR or Scopus data is stored or shown).
 
 ## Where it works
 

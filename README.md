@@ -67,4 +67,6 @@ See [extension/README.md](extension/README.md) to load it in Chrome.
 
 `journals.json` is derived from DOAJ journal metadata, so it is shared under
 **CC BY-SA 4.0**, crediting DOAJ (doaj.org) and OpenAlex (openalex.org, CC0).
-SJR and HJRS data will be added only if SCImago and HEC give permission.
+SCImago does not allow SJR data to be bundled, so the popup only links to each
+journal's SCImago page and to Scopus's free Sources search. HJRS data will be added only
+if HEC gives permission.

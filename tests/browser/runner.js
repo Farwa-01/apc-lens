@@ -49,6 +49,7 @@ async function runPage(name) {
       not_a_number: L.ieeePunumber("https://ieeexplore.ieee.org/xpl/x?punumber=abc"),
       bad_url: L.ieeePunumber("not a url"),
     };
+    out.unit.journalLinks = L.journalLinks("2520-0313");
     const runs = PAGES.map(async (name) => [name, await runPage(name)]);
     const results = await Promise.all(runs);
     await new Promise((r) => setTimeout(r, WAIT_MS));   // let the 5 s watch run out

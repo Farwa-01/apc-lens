@@ -146,6 +146,23 @@ var JournalScout = (() => {
     return typeof body.innerText === "string" ? body.innerText : body.textContent || "";
   }
 
+  // ---------------------------------------------------------------- links
+
+  /** Outside pages about a journal. Links only: SCImago does not allow its SJR
+   *  data to be bundled, so nothing from SCImago or Scopus is stored or shown.
+   *  Scopus has no public search-by-ISSN URL, so that link opens its free
+   *  Sources page, where the ISSN can be pasted. */
+  function journalLinks(issn) {
+    const q = encodeURIComponent(issn);
+    return [
+      { text: "View on SCImago",
+        href: `https://www.scimagojr.com/journalsearch.php?q=${q}` },
+      { text: "Check Scopus status",
+        href: "https://www.scopus.com/sources.uri",
+        title: `Search for ISSN ${issn} on Scopus Sources` },
+    ];
+  }
+
   // ---------------------------------------------------------------- display
 
   const BADGES = {
@@ -212,7 +229,7 @@ var JournalScout = (() => {
   return {
     checkDigitOk, normIssn, shardKey,
     issnsFromMeta, issnsFromJsonLd, issnsFromIeee, issnsFromText, findIssns,
-    ieeePunumber,
+    ieeePunumber, journalLinks,
     BADGES, badgeFor, formatPrice, describe,
   };
 })();
